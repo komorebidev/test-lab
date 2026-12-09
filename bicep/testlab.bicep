@@ -58,7 +58,7 @@ resource vm 'Microsoft.Compute/virtualMachines@2024-11-01' = {
 
   properties: {
     hardwareProfile: {
-      vmSize: 'Standard_B2ps_v2'
+      vmSize: 'Standard_B4ps_v2'
     }
 
     osProfile: {

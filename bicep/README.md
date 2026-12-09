@@ -61,7 +61,7 @@ From `app`: `python zip.py`, then from the repo root: `./deploy.ps1`.
 - **Publisher:** `microsoftwindowsdesktop`
 - **Offer:** `windows11preview-arm64`
 - **Plan / SKU:** `win11-22h2-ent` (in `testlab.bicep`)
-- **VM size:** `Standard_B2ps_v2`
+- **VM size:** `Standard_B4ps_v2` (4 vCPUs, 16 GiB)
 
 Notes:
 

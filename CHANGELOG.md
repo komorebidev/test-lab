@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what changed and why, in a few lines.
 
+## 2026-12-10 · Bigger VM
+- Lab VM is now `Standard_B4ps_v2` (4 vCPUs, 16 GiB), up from `B2ps_v2` (2 vCPUs, 8 GiB).
+- Applies to labs built from now on.
+
 ## 2026-12-10 · Live logs
 - `tail.ps1` copied from Tango: streams the web app's logs.
 
