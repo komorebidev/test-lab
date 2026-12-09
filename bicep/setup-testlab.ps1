@@ -229,4 +229,6 @@ if ($failed) { Write-Host "Done, but some secrets were not saved (see above): ru
 else { Write-Host "Done." -ForegroundColor Green }
 Write-Host "Check:   https://$hostName/api/health"
 Write-Host "Open:    https://$hostName/"
-Write-Host "Code:    if the page shows Azure's default page, run the 'Test Lab · deploy app' workflow on GitHub."
+Write-Host "Next:    a new web app has no code and keeps failing to start (exit code 3) until you deploy it:" -ForegroundColor Yellow
+Write-Host "         run ../setup-github.ps1, then GitHub > Actions > 'Test Lab · deploy app' (or ../deploy.ps1),"
+Write-Host "         then: az webapp start --name $app --resource-group $rg"

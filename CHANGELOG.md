@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what changed and why, in a few lines.
 
+## 2026-12-10 · Setup learnings
+- New `LEARNINGS.md`; setup guide now starts with the order of steps and warns that the app fails until its code is deployed.
+- Troubleshooting table: exit code 3, Site Disabled, missing app logs, private repo.
+
 ## 2026-12-10 · Bigger VM
 - Lab VM is now `Standard_B4ps_v2` (4 vCPUs, 16 GiB), up from `B2ps_v2` (2 vCPUs, 8 GiB).
 - Applies to labs built from now on.

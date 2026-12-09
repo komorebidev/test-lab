@@ -7,6 +7,16 @@ Same approach as Tango's setup, except it's **invite only** (just the emails in 
 
 You need: about 45 minutes (the new tenant can take up to 30 to create), the Entra admin center, and PowerShell (Azure Cloud Shell or a Codespace with `pwsh`).
 
+## First time: the order matters
+
+1. Tenant and app registration (step 1)
+2. `setup-testlab.ps1` (step 2, with the token from step 3)
+3. `setup-github.ps1` (step 4): **make the repo public first**
+4. **Deploy the code** (Actions → **Test Lab · deploy app**), then `az webapp start …` if the site was stopped
+
+> [!IMPORTANT]
+> **The web app starts empty.** Until the code is deployed (the last step above), it fails to start (*exit code 3*) over and over, and Azure eventually stops it. That's expected, not a bug: finish the GitHub setup and deploy.
+
 ## Quick reference (after the first setup)
 
 Run from `bicep`, signed in to your **normal** Azure account. The script remembers everything from the last run, so pass only what changes. It is always safe to re-run.
@@ -19,6 +29,7 @@ Run from `bicep`, signed in to your **normal** Azure account. The script remembe
 | Make a new VM password | `./setup-testlab.ps1 -NewVmPassword` (applies to the next lab you build) |
 | Replace the GitHub token (it expired) | `./setup-testlab.ps1 -GitHubToken "github_pat_…"` |
 | Build the lab every weekday morning | Set the repo variable `TESTLAB_CLIENT_IP`, then uncomment `schedule` in `.github/workflows/testlab-build.yml` |
+| Watch the live logs | `./tail.ps1` (turn on app logs once: see *Problems* below) |
 | Check the setup | `https://labapp-<suffix>.azurewebsites.net/api/health` |
 | See what sign-in sends | `https://labapp-<suffix>.azurewebsites.net/api/health/whoami` while signed in |
 | Redeploy the Azure setup without changes | `./setup-testlab.ps1` |
@@ -29,7 +40,7 @@ At <https://entra.microsoft.com>. Write down the **tenant ID**, **domain**, **cl
 
 1. **Create the tenant** (in your normal directory): **Entra ID** → **Overview** → **Manage tenants** → **+ Create** → **External**.
    - Name `Test Lab Users`, domain e.g. `testlabusers` (must be unique worldwide), location **Japan**.
-   - **Subscription** tab: your subscription, resource group **Create new** → `vmpanel-<suffix>` in Japan East.
+   - **Subscription** tab: your subscription, resource group **Create new** → `vmpanel-<suffix>` in **Japan East**. It must be a group that's never deleted: the tenant's link blocks its group from being deleted, which would break the nightly cleanup. The setup script expects Japan East.
    - **Create**. It can take up to 30 minutes.
 2. **Switch into it** (gear icon → **Directories + subscriptions** → **Switch**). Copy the **Tenant ID** from **Entra ID** → **Overview**.
 3. **App registrations** → **+ New registration**: name `Test Lab`, **single tenant**, Redirect URI type **Web**: `https://labapp-<suffix>.azurewebsites.net/.auth/login/aad/callback`. Copy the **Application (client) ID**.
@@ -86,7 +97,12 @@ It creates two password-less sign-ins for GitHub:
 | `github-deploy` (shared with Tango) | Deploy web apps | This repo's `main` branch |
 | `github-testlab-builder` | Contributor on the subscription (it creates `testlab-<suffix>`) | Only jobs using the GitHub environment `testlab`, which only runs from `main` |
 
-It also creates the `testlab` environment and saves the repo secrets. Then run **Actions** → **Test Lab · deploy app** once to put the code on the new app.
+It also creates the `testlab` environment and saves the repo secrets (IDs, not passwords: it looks them up in Azure). Then put the code on the app and start it:
+
+1. **Actions** → **Test Lab · deploy app** → **Run workflow**
+2. `az webapp start --name labapp-<suffix> --resource-group vmpanel-<suffix>` (if Azure stopped it while it was empty)
+
+No GitHub yet? `cd app; python zip.py; cd ..; ./deploy.ps1` does the same by hand.
 
 ## 5. Check it
 
@@ -103,4 +119,9 @@ It also creates the `testlab` environment and saves the repo secrets. Then run *
 | The web page and its settings disappeared every night | Lab Cleanup deletes every resource group with `lab` in its name (`*lab*`), and the app was in `testlabapp-<suffix>` | The app moved to `vmpanel-<suffix>` (no `lab`, no `test`). Delete the old group before the first run |
 | The web page lost its permission every night | The role was given on `testlab-<suffix>`, which the cleanup deletes | The role is given on the subscription; it only allows reading VMs and starting/stopping them |
 | Remote Desktop blocked after deploying from a Codespace | The IP lookup returned the Codespace's IP, not the PC's | The page uses the IP your browser connects from (**Build lab** / **Allow my IP**) |
+| Web app keeps failing: *Container exited with exit code 3*, then *Site … stopped* | The new web app has no code yet (GitHub setup not finished) | Finish step 4 and deploy the code (or `deploy.ps1`), then `az webapp start` |
+| `tail.ps1` only shows Azure's messages, no Python errors | App logs are off by default | `az webapp log config --name labapp-<suffix> --resource-group vmpanel-<suffix> --docker-container-logging filesystem` |
+| *403 Site Disabled* | The Free (F1) plan used its 60 CPU minutes for the day; sign-in and Key Vault add background CPU | Wait for the daily reset, or `az appservice plan update --name testlab-plan-<suffix> --resource-group vmpanel-<suffix> --sku B1` (`setup-testlab.ps1` puts it back to F1) |
+| Pushed to main but no VM appeared | A push only deploys the page's code | Build the lab from the page (**Build lab**) or Actions → **Test Lab · build lab** |
+| Repo created private | Claude can only create private repos | Make it public before `setup-github.ps1` (environments need a public repo on GitHub Free) |
 | Worried the build logs show IP addresses | The repo is public, so Actions logs are public | The workflow masks the IP and prints no outputs |

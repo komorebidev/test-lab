@@ -8,9 +8,10 @@ A Windows test VM on Azure, with a web page (`labapp-<suffix>`) to build, start,
 * **IP changed?** Press **Allow my IP**.
 * App code deploys itself through GitHub Actions on every push to `app/`.
 
-- **Setup:** [bicep/ACCOUNTS-SETUP.md](bicep/ACCOUNTS-SETUP.md)
+- **Setup:** [bicep/ACCOUNTS-SETUP.md](bicep/ACCOUNTS-SETUP.md). The web app fails to start until the GitHub setup is done and the code is deployed.
 - **How the Azure side fits together:** [bicep/README.md](bicep/README.md)
 - **What changed:** [CHANGELOG.md](CHANGELOG.md)
+- **Lessons and gotchas:** [LEARNINGS.md](LEARNINGS.md)
 
 ## Client PC
 
