@@ -47,6 +47,8 @@ param(
     [switch]$UseClientSecret
 )
 $ErrorActionPreference = "Stop"
+# Pasted values often carry a line break or spaces; Azure then rejects sign-in (401).
+$ClientId = $ClientId.Trim(); $Issuer = $Issuer.Trim(); $VmUsername = $VmUsername.Trim(); $GitHubToken = $GitHubToken.Trim(); $NewClientSecret = $NewClientSecret.Trim()
 
 $subId = az account show --query id -o tsv
 if (-not $subId) { throw "Not signed in to Azure: run az login first." }

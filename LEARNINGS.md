@@ -16,6 +16,8 @@ What setting up Test Lab taught, so the next setup (or the next app) skips the m
 - **`az webapp log tail` shows only Azure's messages** until container logging is on (`az webapp log config … --docker-container-logging filesystem`).
 - **Keep secrets in Key Vault, not in commands.** Paste tokens when the script asks, so they stay out of shell history.
 
+- **Trim pasted IDs.** A client ID with a hidden line break made every sign-in end in 401 at the callback.
+
 ## GitHub
 - **Environments need a public repo on GitHub Free.** Claude can only create private repos, so make it public before `setup-github.ps1`.
 - **Add the GitHub environment and secrets by hand.** `setup-github.ps1` does the Azure side and prints the four values; a fine-grained token can't save them. Never widen the Build lab token for this: the web page uses it.
