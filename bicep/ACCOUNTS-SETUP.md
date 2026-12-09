@@ -34,6 +34,22 @@ Run from `bicep`, signed in to your **normal** Azure account. The script remembe
 | See what sign-in sends | `https://labapp-<suffix>.azurewebsites.net/api/health/whoami` while signed in |
 | Redeploy the Azure setup without changes | `./setup-testlab.ps1` |
 
+## Handy commands
+
+Replace `<suffix>` (e.g. `d3c0`). All from Cloud Shell, normal directory.
+
+| To… | Run |
+|---|---|
+| Start the site (Azure stops it after repeated start failures) | `az webapp start --name labapp-<suffix> --resource-group vmpanel-<suffix>` |
+| Restart it | `az webapp restart --name labapp-<suffix> --resource-group vmpanel-<suffix>` |
+| Is it running, or over the Free quota? | `az webapp show -g vmpanel-<suffix> -n labapp-<suffix> --query "{state:state, usage:usageState}" -o table` (`Exceeded` = quota) |
+| Paid B1 for now / back to Free | `az appservice plan update --name testlab-plan-<suffix> --resource-group vmpanel-<suffix> --sku B1` (or `--sku F1`) |
+| Turn on app logs (once), then watch | `az webapp log config --name labapp-<suffix> --resource-group vmpanel-<suffix> --docker-container-logging filesystem`, then `./tail.ps1` |
+| Download all logs | `az webapp log download --name labapp-<suffix> --resource-group vmpanel-<suffix> --log-file logs.zip` (newest `*_default_docker.log`) |
+| See the sign-in settings the app uses | `az webapp auth microsoft show --name labapp-<suffix> --resource-group vmpanel-<suffix> --query registration -o json` |
+| Read a saved value | `az keyvault secret show --vault-name testlabkv-<suffix> --name auth-client-id --query value -o tsv` (or `auth-issuer`, `vm-admin-username`) |
+| Lab VM size now | `az vm show -g testlab-<suffix> -n labvm-<suffix> --query hardwareProfile.vmSize -o tsv` |
+
 ## 1. Sign-in: Test Lab's own External ID tenant
 
 At <https://entra.microsoft.com>. Write down the **tenant ID**, **domain**, **client ID** and **issuer URL** as you go.
@@ -46,8 +62,8 @@ At <https://entra.microsoft.com>. Write down the **tenant ID**, **domain**, **cl
 3. **App registrations** → **+ New registration**: name `Test Lab`, **single tenant**, Redirect URI type **Web**: `https://labapp-<suffix>.azurewebsites.net/.auth/login/aad/callback`. Copy the **Application (client) ID**.
 4. **Authentication** → tick **ID tokens** → **Save**.
 5. **Token configuration** → **+ Add optional claim** → **ID** → **email** → tick *Turn on the Microsoft Graph email, profile permission* → **Add**. In **API permissions**, click **Grant admin consent** if the button is there.
-6. **User flows** → **+ New user flow**: name `signin-email`, identity provider **Email one-time passcode**, attribute **Email Address** → **Create**. Then open it → **Applications** → **+ Add application** → **Test Lab**.
-7. **Issuer URL:** `https://<domain>.ciamlogin.com/<tenant ID>/v2.0`. Check it: adding `/.well-known/openid-configuration` and opening it in a browser shows text starting with `{`.
+6. **User flows** → **+ New user flow**: name `signin-email`, identity provider **Email one-time passcode**, attribute **Email Address** → **Create**. Then open it → **Applications** → **+ Add application** → **Test Lab**. Don't skip this: without it the sign-in page says the account doesn't exist and its "create account" link is broken.
+7. **Issuer URL:** `https://<domain>.ciamlogin.com/<tenant ID>/v2.0`. Tenant ID and domain (before `.onmicrosoft.com`) are on **Entra ID** → **Overview**. Or: **Test Lab** app → **Overview** → **Endpoints** → copy *OpenID Connect metadata document* and delete `/.well-known/openid-configuration` from the end. Check it: the full metadata address opens as text starting with `{`.
 
 Anyone can make an account in the tenant through that flow, but the page only lets in the emails on your list.
 
@@ -67,7 +83,9 @@ az account show --output table     # the subscription ID must end in your <suffi
 
 If the old `testlabapp-<suffix>` resource group still exists, delete it first (`az group delete --name testlabapp-<suffix>`): the web app keeps its name `labapp-<suffix>`, which can only exist once. The new home is `vmpanel-<suffix>`, which the nightly cleanup doesn't touch.
 
-It asks for the GitHub token from step 3. Press **Enter** to skip it for now and add it later with `-GitHubToken`.
+- **Emails:** one string, separated by commas (`"you@example.com,colleague@example.com"`). Each run replaces the whole list.
+- **GitHub token** (step 3): don't put it in the command. The script asks for it; paste it there (nothing shows while pasting) and press **Enter**. Enter alone skips it.
+- **Client ID and issuer** are saved in Key Vault, so later runs need neither.
 
 It deploys `main.bicep`, saves the secrets to Key Vault (VM username `auser`, a new random VM password, the GitHub token, the sign-in values) and restarts the app. It never prints a secret. If it fails it says so in red; fix it and run it again.
 
@@ -101,9 +119,9 @@ Then it tries to finish the GitHub side. **Doing that by hand is normal** (it's 
 
 **On GitHub, by hand** (komorebidev/test-lab → **Settings**):
 
-1. **Environments** → **New environment** → `testlab` → *Deployment branches and tags*: **Selected branches and tags** → add rule `main`.
+1. **Environments** → **New environment** → `testlab` → *Deployment branches and tags*: **Selected branches and tags** → add rule `main`. Needed for safety, not to make it run: GitHub creates `testlab` by itself on the first build, but without the `main` rule, so any branch could use the builder's subscription access.
 2. **Secrets and variables** → **Actions** → **New repository secret**, four times, with the values the script printed (IDs, not passwords):
-   `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `TESTLAB_BUILDER_CLIENT_ID`
+   `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `TESTLAB_BUILDER_CLIENT_ID`. Repository secrets, not environment secrets.
 
 (For the script to do this itself, sign `gh` in through the browser with `gh auth login`. Don't give the Build lab token more access: the web page uses it.)
 
@@ -117,7 +135,7 @@ No GitHub yet? `cd app; python zip.py; cd ..; ./deploy.ps1` does the same by han
 ## 5. Check it
 
 1. `https://labapp-<suffix>.azurewebsites.net/api/health`: you want `sign_in`, `vm_password_from_key_vault` and `build_button` to be `true`, and `allowed_emails` above 0. Key Vault values can take a few minutes after the first run; restart the app if they stay `false`.
-2. Open the page → **Sign in with email** → the code from your mail.
+2. Open the page → **Sign in with email** → the code from your mail. The first time, you create your account in the tenant (email → code); after that it's just sign-in.
 3. **Build lab**. The page shows the build and refreshes itself. When it's done, copy the IP and password into Remote Desktop.
 4. *Not invited*? Open `/api/health/whoami`. If `email` is empty, check step 1.3.
 
@@ -129,10 +147,13 @@ No GitHub yet? `cd app; python zip.py; cd ..; ./deploy.ps1` does the same by han
 | The web page and its settings disappeared every night | Lab Cleanup deletes every resource group with `lab` in its name (`*lab*`), and the app was in `testlabapp-<suffix>` | The app moved to `vmpanel-<suffix>` (no `lab`, no `test`). Delete the old group before the first run |
 | The web page lost its permission every night | The role was given on `testlab-<suffix>`, which the cleanup deletes | The role is given on the subscription; it only allows reading VMs and starting/stopping them |
 | Remote Desktop blocked after deploying from a Codespace | The IP lookup returned the Codespace's IP, not the PC's | The page uses the IP your browser connects from (**Build lab** / **Allow my IP**) |
+| Actions: *Login failed … Not all values are present. Ensure 'client-id' and 'tenant-id' are supplied* | The repo secrets don't exist yet (GitHub passes empty values) | Add the four repository secrets (step 4), then re-run the workflow |
+| Sign-in page: *このアカウントはこの組織には存在しません* (account doesn't exist) with a raw `<aadSelfSignup>` tag instead of a link | The Test Lab app isn't attached to a sign-up user flow, and the tenant is new and empty | Step 1.6: add **Test Lab** to `signin-email` → **Applications**, wait a minute, retry in a private window |
+| Not sure which resource group to link the new tenant to | The tenant creation asks for one | `vmpanel-<suffix>`, Japan East (never one with `lab` in it: see step 1.1) |
 | Sign-in ends with **401** at `/.auth/login/aad/callback` | The client ID was saved with a line break from copy-paste (`az webapp auth microsoft show … --query registration` showed `"…3446\n"`) | `./setup-testlab.ps1` again without `-ClientId` (it re-reads the trimmed value). The script now trims pasted values. Also check **ID tokens** is ticked |
 | Web app keeps failing: *Container exited with exit code 3*, then *Site … stopped* | The new web app has no code yet (GitHub setup not finished) | Finish step 4 and deploy the code (or `deploy.ps1`), then `az webapp start` |
 | `tail.ps1` only shows Azure's messages, no Python errors | App logs are off by default | `az webapp log config --name labapp-<suffix> --resource-group vmpanel-<suffix> --docker-container-logging filesystem` |
-| *403 Site Disabled* | The Free (F1) plan used its 60 CPU minutes for the day; sign-in and Key Vault add background CPU | Wait for the daily reset, or `az appservice plan update --name testlab-plan-<suffix> --resource-group vmpanel-<suffix> --sku B1` (`setup-testlab.ps1` puts it back to F1) |
+| *403 Site Disabled* (also from `tail.ps1`) | The Free (F1) plan used its 60 CPU minutes for the day; sign-in, Key Vault and failed starts all use CPU | Wait for the daily reset, or switch to B1 and restart (*Handy commands*). `setup-testlab.ps1` puts it back to F1 |
 | Pushed to main but no VM appeared | A push only deploys the page's code | Build the lab from the page (**Build lab**) or Actions → **Test Lab · build lab** |
 | `setup-github.ps1`: *Resource not accessible by personal access token* | `gh` was signed in with a fine-grained token (e.g. the Build lab one), which can't manage environments or secrets | The Azure part is done. Add the environment and four secrets by hand (step 4) |
 | Repo created private | Claude can only create private repos | Make it public before `setup-github.ps1` (environments need a public repo on GitHub Free) |

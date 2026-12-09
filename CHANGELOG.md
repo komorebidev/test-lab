@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what changed and why, in a few lines.
 
+## 2026-12-10 · Everything from the first setup, written down
+- Setup guide: handy commands, how to find the issuer, how to enter emails and the token, why the environment rule matters, first sign-in creates your account.
+- New problems: Actions login error (missing secrets), broken sign-up link (user flow), 401 from a client ID with a line break (script now trims).
+- README explains the two workflows.
+
 ## 2026-12-10 · Setup learnings
 - New `LEARNINGS.md`; setup guide now starts with the order of steps and warns that the app fails until its code is deployed.
 - Troubleshooting table: exit code 3, Site Disabled, missing app logs, private repo.
