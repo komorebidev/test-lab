@@ -18,5 +18,5 @@ What setting up Test Lab taught, so the next setup (or the next app) skips the m
 
 ## GitHub
 - **Environments need a public repo on GitHub Free.** Claude can only create private repos, so make it public before `setup-github.ps1`.
-- **Sign `gh` in through the browser for setup scripts.** A fine-grained token (like the Build lab one) can't create environments or secrets.
+- **Add the GitHub environment and secrets by hand.** `setup-github.ps1` does the Azure side and prints the four values; a fine-grained token can't save them. Never widen the Build lab token for this: the web page uses it.
 - **The GitHub "secrets" are IDs, not passwords.** The script looks them up in Azure; GitHub signs in with short-lived tokens.

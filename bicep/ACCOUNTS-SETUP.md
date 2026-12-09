@@ -11,7 +11,7 @@ You need: about 45 minutes (the new tenant can take up to 30 to create), the Ent
 
 1. Tenant and app registration (step 1)
 2. `setup-testlab.ps1` (step 2, with the token from step 3)
-3. `setup-github.ps1` (step 4): **make the repo public first**
+3. `setup-github.ps1`, then the environment and four secrets on GitHub by hand (step 4): **make the repo public first**
 4. **Deploy the code** (Actions → **Test Lab · deploy app**), then `az webapp start …` if the site was stopped
 
 > [!IMPORTANT]
@@ -83,7 +83,7 @@ The Build lab button needs a token that can only run this repo's workflows:
 
 ## 4. Let GitHub deploy and build (once)
 
-From the repo root, signed in with `az login` and `gh auth login`:
+From the repo root, signed in with `az login`:
 
 ```powershell
 cd ..
@@ -97,7 +97,17 @@ It creates two password-less sign-ins for GitHub:
 | `github-deploy` (shared with Tango) | Deploy web apps | This repo's `main` branch |
 | `github-testlab-builder` | Contributor on the subscription (it creates `testlab-<suffix>`) | Only jobs using the GitHub environment `testlab`, which only runs from `main` |
 
-It also creates the `testlab` environment and saves the repo secrets (IDs, not passwords: it looks them up in Azure). Then put the code on the app and start it:
+Then it tries to finish the GitHub side. **Doing that by hand is normal** (it's what we did): the script prints the values, and `gh` usually isn't allowed to save them.
+
+**On GitHub, by hand** (komorebidev/test-lab → **Settings**):
+
+1. **Environments** → **New environment** → `testlab` → *Deployment branches and tags*: **Selected branches and tags** → add rule `main`.
+2. **Secrets and variables** → **Actions** → **New repository secret**, four times, with the values the script printed (IDs, not passwords):
+   `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `TESTLAB_BUILDER_CLIENT_ID`
+
+(For the script to do this itself, sign `gh` in through the browser with `gh auth login`. Don't give the Build lab token more access: the web page uses it.)
+
+Then put the code on the app and start it:
 
 1. **Actions** → **Test Lab · deploy app** → **Run workflow**
 2. `az webapp start --name labapp-<suffix> --resource-group vmpanel-<suffix>` (if Azure stopped it while it was empty)
@@ -123,6 +133,6 @@ No GitHub yet? `cd app; python zip.py; cd ..; ./deploy.ps1` does the same by han
 | `tail.ps1` only shows Azure's messages, no Python errors | App logs are off by default | `az webapp log config --name labapp-<suffix> --resource-group vmpanel-<suffix> --docker-container-logging filesystem` |
 | *403 Site Disabled* | The Free (F1) plan used its 60 CPU minutes for the day; sign-in and Key Vault add background CPU | Wait for the daily reset, or `az appservice plan update --name testlab-plan-<suffix> --resource-group vmpanel-<suffix> --sku B1` (`setup-testlab.ps1` puts it back to F1) |
 | Pushed to main but no VM appeared | A push only deploys the page's code | Build the lab from the page (**Build lab**) or Actions → **Test Lab · build lab** |
-| `setup-github.ps1`: *Resource not accessible by personal access token* | `gh` was signed in with a fine-grained token (e.g. the Build lab one), which can't manage environments or secrets | Azure part is done. Add the environment and four secrets by hand (the script prints them), or `gh auth login` in the browser and re-run |
+| `setup-github.ps1`: *Resource not accessible by personal access token* | `gh` was signed in with a fine-grained token (e.g. the Build lab one), which can't manage environments or secrets | The Azure part is done. Add the environment and four secrets by hand (step 4) |
 | Repo created private | Claude can only create private repos | Make it public before `setup-github.ps1` (environments need a public repo on GitHub Free) |
 | Worried the build logs show IP addresses | The repo is public, so Actions logs are public | The workflow masks the IP and prints no outputs |
