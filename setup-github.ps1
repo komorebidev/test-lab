@@ -1,7 +1,8 @@
 <#
   One-time setup so GitHub can (1) deploy the Test Lab web app and (2) build the lab.
-  Run once, in PowerShell, signed in with `az login` (and `gh auth login` to save the
-  secrets for you), after bicep/setup-testlab.ps1 has created the web app.
+  Run once, in PowerShell, signed in with `az login` and `gh auth login` (a normal browser
+  sign-in: a fine-grained token can't create environments or secrets), after
+  bicep/setup-testlab.ps1 has created the web app.
 
     ./setup-github.ps1
 
@@ -88,36 +89,48 @@ Set-Role $builderId "Contributor"
 Set-Trust $builderId ("gh-" + $Repo.Replace("/", "-") + "-testlab").ToLower() "environment:testlab"
 
 # 3 + 4. Environment and secrets.
+$envReady = $false
 $saved = $false
 if ($hasGh) {
-  # Environment "testlab", which only main may use.
+  # Environment "testlab", which only main may use. Needs a gh sign-in that may
+  # administer the repo (plain `gh auth login`); a fine-grained token usually can't.
   $envBody = New-TemporaryFile
   '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' | Set-Content -Path $envBody
-  gh api -X PUT "repos/$Repo/environments/testlab" --input $envBody | Out-Null
+  gh api -X PUT "repos/$Repo/environments/testlab" --input $envBody 2>$null | Out-Null
+  $envOk = ($LASTEXITCODE -eq 0)
   Remove-Item $envBody
-  $policies = @(gh api "repos/$Repo/environments/testlab/deployment-branch-policies" --jq '.branch_policies[].name')
-  if (-not ($policies -contains "main")) {
-    gh api -X POST "repos/$Repo/environments/testlab/deployment-branch-policies" -f name=main -f type=branch | Out-Null
+  if ($envOk) {
+    $policies = @(gh api "repos/$Repo/environments/testlab/deployment-branch-policies" --jq '.branch_policies[].name' 2>$null)
+    if (-not ($policies -contains "main")) {
+      gh api -X POST "repos/$Repo/environments/testlab/deployment-branch-policies" -f name=main -f type=branch 2>$null | Out-Null
+      $envOk = ($LASTEXITCODE -eq 0)
+    }
   }
-  Write-Host "Environment 'testlab' is ready (main branch only)."
+  if ($envOk) { $envReady = $true; Write-Host "Environment 'testlab' is ready (main branch only)." }
+  else { Write-Host "Could not create the 'testlab' environment with this gh sign-in." -ForegroundColor Yellow }
 
   $saved = $true
-  gh secret set AZURE_CLIENT_ID           --repo $Repo --body $deployId;  if ($LASTEXITCODE -ne 0) { $saved = $false }
-  gh secret set AZURE_TENANT_ID           --repo $Repo --body $tenant;    if ($LASTEXITCODE -ne 0) { $saved = $false }
-  gh secret set AZURE_SUBSCRIPTION_ID     --repo $Repo --body $subId;     if ($LASTEXITCODE -ne 0) { $saved = $false }
-  gh secret set TESTLAB_BUILDER_CLIENT_ID --repo $Repo --body $builderId; if ($LASTEXITCODE -ne 0) { $saved = $false }
+  foreach ($pair in @(@("AZURE_CLIENT_ID", $deployId), @("AZURE_TENANT_ID", $tenant), @("AZURE_SUBSCRIPTION_ID", $subId), @("TESTLAB_BUILDER_CLIENT_ID", $builderId))) {
+    gh secret set $pair[0] --repo $Repo --body $pair[1] 2>$null
+    if ($LASTEXITCODE -ne 0) { $saved = $false }
+  }
+  if (-not $saved) { Write-Host "Could not save the secrets with this gh sign-in." -ForegroundColor Yellow }
 }
-if ($saved) {
-  Write-Host "Saved the secrets in $Repo." -ForegroundColor Green
-} else {
+if ($saved) { Write-Host "Saved the secrets in $Repo." -ForegroundColor Green }
+if (-not ($envReady -and $saved)) {
   Write-Host ""
-  Write-Host "1. GitHub: $Repo > Settings > Environments > New environment > testlab"
-  Write-Host "   (Deployment branches: Selected branches > main)"
-  Write-Host "2. $Repo > Settings > Secrets and variables > Actions > New repository secret:"
-  Write-Host "   AZURE_CLIENT_ID           = $deployId"
-  Write-Host "   AZURE_TENANT_ID           = $tenant"
-  Write-Host "   AZURE_SUBSCRIPTION_ID     = $subId"
-  Write-Host "   TESTLAB_BUILDER_CLIENT_ID = $builderId"
+  Write-Host "Finish these on GitHub by hand (Azure is done, no need to re-run this):" -ForegroundColor Yellow
+  if (-not $envReady) {
+    Write-Host "- $Repo > Settings > Environments > New environment > testlab"
+    Write-Host "  Deployment branches and tags: Selected branches and tags > add rule 'main'"
+  }
+  if (-not $saved) {
+    Write-Host "- $Repo > Settings > Secrets and variables > Actions > New repository secret:"
+    Write-Host "  AZURE_CLIENT_ID           = $deployId"
+    Write-Host "  AZURE_TENANT_ID           = $tenant"
+    Write-Host "  AZURE_SUBSCRIPTION_ID     = $subId"
+    Write-Host "  TESTLAB_BUILDER_CLIENT_ID = $builderId"
+  }
 }
 Write-Host ""
 Write-Host "Done. GitHub > Actions: 'Test Lab · deploy app' deploys the code; 'Test Lab · build lab' builds the lab."
