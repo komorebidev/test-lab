@@ -13,7 +13,8 @@ What setting up Test Lab taught, so the next setup (or the next app) skips the m
 
 ## Sign-in (External ID)
 - **Attach the app to the user flow.** Otherwise the sign-in page says the account doesn't exist, with a broken "create account" link.
-- **A 401 at `/.auth/login/aad/callback` is settings, not code.** Check the client ID and issuer (`az webapp auth microsoft show …`) and that **ID tokens** is ticked. Redeploying the app doesn't help.
+- **Tick ID tokens on the app registration.** Without a client secret, sign-in depends on it. Missing it = email code works, then 401 or a white page at `/.auth/login/aad/callback`. Check this first.
+- **That 401 is settings, not code.** Redeploying doesn't help. Next suspects: client ID or issuer (`az webapp auth microsoft show … -o json`), then admin consent. The browser's Network tab shows Microsoft's `AADSTS…` error on the `callback` request.
 
 ## Azure
 - **F1 (Free) runs out:** 60 CPU minutes a day, and sign-in plus Key Vault add background CPU. The symptom is *403 Site Disabled*. Use B1 if it keeps happening.

@@ -2,6 +2,9 @@
 
 Newest first. Each entry: what changed and why, in a few lines.
 
+## 2026-12-10 · Sign-in fix: ID tokens
+- The 401 / white page after the email code was **ID tokens** not ticked on the app registration. Setup guide and learnings now say so up front.
+
 ## 2026-12-10 · Everything from the first setup, written down
 - Setup guide: handy commands, how to find the issuer, how to enter emails and the token, why the environment rule matters, first sign-in creates your account.
 - New problems: Actions login error (missing secrets), broken sign-up link (user flow), 401 from a client ID with a line break (script now trims).
