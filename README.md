@@ -249,3 +249,7 @@ python zip.py      # packages the app into app.zip at the repo root (same script
 cd ..
 ./deploy.ps1       # deploys app.zip to labapp-<suffix> in vmpanel-<suffix>
 ```
+
+# Watch the live logs
+
+`./tail.ps1` streams the web app's logs (Ctrl+C to stop). Same script as Tango.

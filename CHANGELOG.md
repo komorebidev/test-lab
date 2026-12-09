@@ -2,6 +2,9 @@
 
 Newest first. Each entry: what changed and why, in a few lines.
 
+## 2026-12-10 · Live logs
+- `tail.ps1` copied from Tango: streams the web app's logs.
+
 ## 2026-12-09 · Own repo and own sign-in tenant
 - Moved out of `komorebidev/ideas` into this repo, with its history.
 - Sign-in gets its own External ID tenant instead of sharing Tango's.
