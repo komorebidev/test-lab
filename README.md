@@ -2,11 +2,11 @@
 
 A Windows test VM on Azure, with a web page (`labapp-<suffix>`) to build, start, stop and connect to it.
 
-* **Sign in** with an email code. Only invited emails get in.
+* **Sign in** with an email code (its own Entra External ID tenant). Only invited emails get in.
 * **No secrets to type:** one random VM password, kept in Key Vault, shown on the page and reused by every rebuild.
 * **The lab is deleted every night at 19:00 JST** (Lab Cleanup deletes every resource group with "lab" in its name). The web page lives in `vmpanel-<suffix>`, so it stays: press **Build lab** and it's back in 5–10 minutes, with Remote Desktop allowed from your current IP.
 * **IP changed?** Press **Allow my IP**.
-* App code deploys itself through GitHub Actions on every push to `Test Lab/app`.
+* App code deploys itself through GitHub Actions on every push to `app/`.
 
 - **Setup:** [bicep/ACCOUNTS-SETUP.md](bicep/ACCOUNTS-SETUP.md)
 - **How the Azure side fits together:** [bicep/README.md](bicep/README.md)
@@ -241,11 +241,11 @@ Get-ChildItem Cert:\LocalMachine\Root |
 
 # Deploy the app by hand (fallback)
 
-Normally GitHub Actions deploys the app on every push to `Test Lab/app` (workflow **Test Lab · deploy app**). If GitHub isn't available:
+Normally GitHub Actions deploys the app on every push to `app/` (workflow **Test Lab · deploy app**). If GitHub isn't available:
 
 ```powershell
 cd app
-python zip.py      # packages the app into Test Lab/app.zip (same script as Tango)
+python zip.py      # packages the app into app.zip at the repo root (same script as Tango)
 cd ..
 ./deploy.ps1       # deploys app.zip to labapp-<suffix> in vmpanel-<suffix>
 ```

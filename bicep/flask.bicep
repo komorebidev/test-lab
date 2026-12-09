@@ -45,7 +45,7 @@ resource webApp 'Microsoft.Web/sites@2024-04-01' = {
   // Lets .github/workflows/testlab-app.yml find this app, whatever its name or resource group.
   tags: {
     'github-repo': githubRepository
-    'github-app-dir': 'Test Lab/app'
+    'github-app-dir': 'app'
   }
   kind: 'app,linux'
   identity: {

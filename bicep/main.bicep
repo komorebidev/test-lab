@@ -27,7 +27,7 @@ param authUseClientSecret bool = false
 param adminPrincipalId string = ''
 
 @description('GitHub repo whose workflows build the lab and deploy the app (owner/name).')
-param githubRepository string = 'komorebidev/ideas'
+param githubRepository string = 'komorebidev/test-lab'
 
 var suffix = substring(subscription().id, length(subscription().id) - 4, 4)
 var appResourceGroupName = 'vmpanel-${suffix}'

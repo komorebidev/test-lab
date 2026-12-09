@@ -135,7 +135,7 @@ if ($GitHubToken) {
     $wanted["github-token"] = $GitHubToken
 } elseif (-not $current["github-token"]) {
     Write-Host ""
-    Write-Host "GitHub token for the Build lab button (fine-grained, repo komorebidev/ideas, Actions: Read and write)."
+    Write-Host "GitHub token for the Build lab button (fine-grained, repo komorebidev/test-lab, Actions: Read and write)."
     Write-Host "See ACCOUNTS-SETUP.md step 3. Press Enter to skip for now."
     $secure = Read-Host "Paste the token" -AsSecureString
     $plain = [System.Net.NetworkCredential]::new("", $secure).Password

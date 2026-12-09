@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what changed and why, in a few lines.
 
+## 2026-12-09 · Own repo and own sign-in tenant
+- Moved out of `komorebidev/ideas` into this repo, with its history.
+- Sign-in gets its own External ID tenant instead of sharing Tango's.
+
 ## 2026-12-09 · VM shuts down at 18:30
 - Auto-shutdown moved from 19:00 to 18:30 so it no longer clashes with the 19:00 cleanup.
 - Applies to labs built from now on.
@@ -20,7 +24,7 @@ Newest first. Each entry: what changed and why, in a few lines.
 - **Build lab** on the page brings the VM back after the 19:00 delete (5–10 min), with Remote Desktop allowed from your IP.
 - **Allow my IP** when you move between home and office.
 - **No secrets to type:** one random VM password in Key Vault, reused by every rebuild. Replaces the old `${today}Pass!` pattern.
-- **Email-code sign-in**, invite only, through Tango's External ID tenant.
+- **Email-code sign-in**, invite only (first through Tango's External ID tenant).
 - **GitHub Actions** deploys the app on push and builds the lab on request.
 - Bicep split into a permanent half (`main.bicep`) and the nightly lab (`lab.bicep`).
 

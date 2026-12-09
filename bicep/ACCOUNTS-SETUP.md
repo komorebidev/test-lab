@@ -1,15 +1,15 @@
 # Setting up Test Lab (sign-in, Key Vault, GitHub)
 
-Same as Tango's setup, except: **invite only** (just the emails in `-AllowedEmails`), and it **reuses Tango's External ID tenant** (only a new app registration).
+Same approach as Tango's setup, except it's **invite only** (just the emails in `-AllowedEmails`) and has **its own External ID tenant**, so its users stay apart from Tango's.
 
 > [!WARNING]
 > **Future work (as in Tango):** sign-in has no client secret yet. To add one: create it on the `Test Lab` app registration, then `./setup-testlab.ps1 -UseClientSecret`.
 
-You need: about 30 minutes, the Entra admin center, and PowerShell (Azure Cloud Shell or a Codespace with `pwsh`).
+You need: about 45 minutes (the new tenant can take up to 30 to create), the Entra admin center, and PowerShell (Azure Cloud Shell or a Codespace with `pwsh`).
 
 ## Quick reference (after the first setup)
 
-Run from `Test Lab/bicep`, signed in to your **normal** Azure account. The script remembers everything from the last run, so pass only what changes. It is always safe to re-run.
+Run from `bicep`, signed in to your **normal** Azure account. The script remembers everything from the last run, so pass only what changes. It is always safe to re-run.
 
 | I want to… | Do |
 |---|---|
@@ -23,32 +23,35 @@ Run from `Test Lab/bicep`, signed in to your **normal** Azure account. The scrip
 | See what sign-in sends | `https://labapp-<suffix>.azurewebsites.net/api/health/whoami` while signed in |
 | Redeploy the Azure setup without changes | `./setup-testlab.ps1` |
 
-## 1. App registration in Tango's External ID tenant
+## 1. Sign-in: Test Lab's own External ID tenant
 
-At <https://entra.microsoft.com>, switch to the **Tango Users** tenant (gear icon → **Directories + subscriptions** → **Switch**).
+At <https://entra.microsoft.com>. Write down the **tenant ID**, **domain**, **client ID** and **issuer URL** as you go.
 
-1. **Entra ID** → **App registrations** → **+ New registration**
-   - Name: `Test Lab`
-   - Supported account types: **Accounts in this organizational directory only** (single tenant)
-   - Redirect URI: platform **Web**, `https://labapp-<suffix>.azurewebsites.net/.auth/login/aad/callback`
-   - **Register**, then copy the **Application (client) ID**.
-2. **Authentication** → *Implicit grant and hybrid flows* → tick **ID tokens** → **Save**.
-3. **Token configuration** → **+ Add optional claim** → **ID** → tick **email** → **Add**. Tick *Turn on the Microsoft Graph email, profile permission* → **Add**. In **API permissions**, click **Grant admin consent** if the button is there.
-4. **Issuer URL:** the same as Tango's: `https://tangousers.ciamlogin.com/<tenant ID>/v2.0`. (Tango's is saved in its Key Vault: `az keyvault secret show --vault-name tangokv-<suffix> --name auth-issuer --query value -o tsv`.)
-5. **External Identities** → **User flows** → `signin-email` → **Applications** → **+ Add application** → **Test Lab** → **Select**. (Email codes, same as Tango.)
+1. **Create the tenant** (in your normal directory): **Entra ID** → **Overview** → **Manage tenants** → **+ Create** → **External**.
+   - Name `Test Lab Users`, domain e.g. `testlabusers` (must be unique worldwide), location **Japan**.
+   - **Subscription** tab: your subscription, resource group **Create new** → `vmpanel-<suffix>` in Japan East.
+   - **Create**. It can take up to 30 minutes.
+2. **Switch into it** (gear icon → **Directories + subscriptions** → **Switch**). Copy the **Tenant ID** from **Entra ID** → **Overview**.
+3. **App registrations** → **+ New registration**: name `Test Lab`, **single tenant**, Redirect URI type **Web**: `https://labapp-<suffix>.azurewebsites.net/.auth/login/aad/callback`. Copy the **Application (client) ID**.
+4. **Authentication** → tick **ID tokens** → **Save**.
+5. **Token configuration** → **+ Add optional claim** → **ID** → **email** → tick *Turn on the Microsoft Graph email, profile permission* → **Add**. In **API permissions**, click **Grant admin consent** if the button is there.
+6. **User flows** → **+ New user flow**: name `signin-email`, identity provider **Email one-time passcode**, attribute **Email Address** → **Create**. Then open it → **Applications** → **+ Add application** → **Test Lab**.
+7. **Issuer URL:** `https://<domain>.ciamlogin.com/<tenant ID>/v2.0`. Check it: adding `/.well-known/openid-configuration` and opening it in a browser shows text starting with `{`.
+
+Anyone can make an account in the tenant through that flow, but the page only lets in the emails on your list.
 
 ## 2. Run the setup script
 
 Switch back to your **normal** directory. In Cloud Shell (PowerShell):
 
 ```powershell
-gh repo clone komorebidev/ideas   # or: cd ideas; git pull
-cd "ideas/Test Lab/bicep"
+gh repo clone komorebidev/test-lab   # or: cd test-lab; git pull
+cd test-lab/bicep
 az account show --output table     # the subscription ID must end in your <suffix>
 ./setup-testlab.ps1 `
     -AllowedEmails "you@example.com" `
     -ClientId "<Application (client) ID>" `
-    -Issuer "https://tangousers.ciamlogin.com/<tenant ID>/v2.0"
+    -Issuer "https://<domain>.ciamlogin.com/<tenant ID>/v2.0"
 ```
 
 If the old `testlabapp-<suffix>` resource group still exists, delete it first (`az group delete --name testlabapp-<suffix>`): the web app keeps its name `labapp-<suffix>`, which can only exist once. The new home is `vmpanel-<suffix>`, which the nightly cleanup doesn't touch.
@@ -63,13 +66,13 @@ The Build lab button needs a token that can only run this repo's workflows:
 
 1. GitHub → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
 2. Name `testlab-build`. Expiration: the longest offered (put the date in your calendar).
-3. **Repository access** → **Only select repositories** → `komorebidev/ideas`.
+3. **Repository access** → **Only select repositories** → `komorebidev/test-lab`.
 4. **Repository permissions** → **Actions**: **Read and write**. Nothing else.
 5. **Generate**, copy it, and paste it when `setup-testlab.ps1` asks (or `./setup-testlab.ps1 -GitHubToken "github_pat_…"`). It goes straight into Key Vault.
 
 ## 4. Let GitHub deploy and build (once)
 
-From `Test Lab`, signed in with `az login` and `gh auth login`:
+From the repo root, signed in with `az login` and `gh auth login`:
 
 ```powershell
 cd ..

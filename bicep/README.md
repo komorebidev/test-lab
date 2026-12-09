@@ -20,7 +20,7 @@ Lab Cleanup deletes **every resource group with "lab" anywhere in its name** (`*
 
 | | How | When |
 |---|---|---|
-| **App code** (`Test Lab/app`) | GitHub Actions `testlab-app.yml` | Every push to `main` that changes `Test Lab/app` |
+| **App code** (`app/`) | GitHub Actions `testlab-app.yml` | Every push to `main` that changes `app/` |
 | **Lab** (`lab.bicep`) | GitHub Actions `testlab-build.yml` | **Build lab** / **Allow my IP** on the page, **Run workflow** on GitHub, or a schedule |
 | **Azure setup** (`main.bicep`) | `./setup-testlab.ps1` | Only when sign-in, the invite list, secrets or Azure resources change |
 
@@ -54,7 +54,7 @@ Run it again when your IP changes: on a lab that exists it only updates the Remo
 
 ## Deploy the app code by hand (if GitHub isn't available)
 
-From `Test Lab/app`: `python zip.py`, then from `Test Lab`: `./deploy.ps1`.
+From `app`: `python zip.py`, then from the repo root: `./deploy.ps1`.
 
 ## Marketplace image
 

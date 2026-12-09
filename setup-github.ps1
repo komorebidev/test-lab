@@ -19,7 +19,7 @@
   Safe to run again.
 #>
 param(
-  [string] $Repo = "komorebidev/ideas"
+  [string] $Repo = "komorebidev/test-lab"
 )
 $ErrorActionPreference = "Stop"
 
