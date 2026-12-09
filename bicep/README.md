@@ -12,16 +12,17 @@ Sign-in setup, first-time steps and the quick reference are in [ACCOUNTS-SETUP.m
 | What's in it | Web app + plan, Key Vault `testlabkv-<suffix>` (plus a custom role on the subscription) | Network, Remote Desktop rule (NSG), public IP, VM `labvm-<suffix>`, auto-shutdown |
 | Bicep | `main.bicep` | `lab.bicep` |
 | Deployed by | `setup-testlab.ps1` (you, by hand, rarely) | The web page's **Build lab** button, or the **Test Lab · build lab** workflow |
-| Deleted at 19:00 JST? | No | Yes (Lab Cleanup deletes every group matching `*lab*`) |
+| Deleted at 19:00 JST? | No | Yes (Lab Cleanup deletes every group matching `*lab*`), or earlier with **Delete lab now** |
 
 Lab Cleanup deletes **every resource group with "lab" anywhere in its name** (`*lab*` in its local `cleanup.ps1`; `lab*` in its Automation version). That's why the permanent half lives in `vmpanel-<suffix>`, with neither "lab" nor "test" in the name: it stays up overnight and can rebuild the lab. The old `testlabapp-<suffix>` was being deleted every night too. Never give the permanent group a name containing "lab".
 
-## Three separate deploys
+## What runs where
 
 | | How | When |
 |---|---|---|
 | **App code** (`app/`) | GitHub Actions `testlab-app.yml` | Every push to `main` that changes `app/` |
 | **Lab** (`lab.bicep`) | GitHub Actions `testlab-build.yml` | **Build lab** / **Allow my IP** on the page, **Run workflow** on GitHub, or a schedule |
+| **Delete the lab now** | GitHub Actions `testlab-delete.yml` | **Delete lab now** on the page, or **Run workflow** (type `delete`). Only ever deletes `testlab-<suffix>` |
 | **Azure setup** (`main.bicep`) | `./setup-testlab.ps1` | Only when sign-in, the invite list, secrets or Azure resources change |
 
 A `main.bicep` redeploy never touches the app code, and never touches the lab.

@@ -409,3 +409,24 @@ form.is-sending button { opacity: 0.55; pointer-events: none; }
     .build-scene *, .dots i { animation: none !important; }
     .build-scene .block, .dots i { opacity: 1; }
 }
+
+/* --- Delete lab (Power card) --- */
+.danger { border-top: 1px solid var(--line); padding-top: 12px; }
+.danger summary {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--danger-text);
+}
+.danger[open] { display: flex; flex-direction: column; gap: 14px; }
+.danger form { margin-top: 2px; }
+.danger p { margin: 0; }
+.btn-danger { min-height: 44px; background: var(--danger-text); color: #FFFFFF; font-size: 14px; }
+.btn-danger:hover { filter: brightness(1.08); }
+
+/* Deleting: the same scene, played backwards (blocks lift off and fade). */
+.build-scene.is-deleting .block { animation-direction: reverse; }
+.build-scene.is-deleting .gear { animation-direction: reverse; }

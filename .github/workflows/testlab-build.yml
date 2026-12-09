@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: testlab-build
+  group: testlab-lab   # shared with the delete: never build and delete at the same time
   cancel-in-progress: false
 
 jobs:

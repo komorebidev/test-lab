@@ -25,6 +25,7 @@ Run from `bicep`, signed in to your **normal** Azure account. The script remembe
 |---|---|
 | Build the lab | Open the page → **Build lab** (5–10 minutes) |
 | My IP changed | Open the page from the new place → **Allow my IP** |
+| Delete the lab now (instead of 19:00) | Page → Power → **Delete lab now** → **Yes, delete the lab** |
 | Add or remove someone | `./setup-testlab.ps1 -AllowedEmails "me@…,colleague@…"` (the full list: it replaces the old one) |
 | Make a new VM password | `./setup-testlab.ps1 -NewVmPassword` (applies to the next lab you build) |
 | Replace the GitHub token (it expired) | `./setup-testlab.ps1 -GitHubToken "github_pat_…"` |

@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what changed and why, in a few lines.
 
+## 2026-12-10 · Delete lab now
+- **Delete lab now** under Power (with a confirmation) removes the lab right away instead of waiting for 19:00.
+- New workflow `testlab-delete.yml`; it only deletes `testlab-<suffix>` and never runs at the same time as a build.
+- The page shows **Deleting…** with the timer (the blocks fly off), then **Not built**. The web page itself still can't delete anything.
+
 ## 2026-12-10 · Sign-in fix: ID tokens
 - The 401 / white page after the email code was **ID tokens** not ticked on the app registration. Setup guide and learnings now say so up front.
 

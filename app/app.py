@@ -1,6 +1,6 @@
 """Test Lab: build, start, stop and connect to the lab VM.
 
-The lab (testlab-<suffix>) is deleted every night at 19:00 JST. This app lives in
+The lab (testlab-<suffix>) is deleted every night at 19:00 JST ("Delete lab" does it sooner). This app lives in
 vmpanel-<suffix>, which stays (no "lab" in its name), so it can show that the lab is gone and rebuild it:
 "Build lab" runs the GitHub workflow testlab-build.yml (lab.bicep).
 
@@ -28,6 +28,7 @@ VM_NAME = os.getenv("VM_NAME", "")
 NSG_NAME = os.getenv("LAB_NSG_NAME", "")
 GITHUB_REPOSITORY = os.getenv("GITHUB_REPOSITORY", "")
 GITHUB_LAB_WORKFLOW = os.getenv("GITHUB_LAB_WORKFLOW", "testlab-build.yml")
+GITHUB_DELETE_WORKFLOW = os.getenv("GITHUB_DELETE_WORKFLOW", "testlab-delete.yml")
 NOT_SET = "Not configured"
 CLEANUP_TIME = "19:00 JST"
 
@@ -173,13 +174,13 @@ def _ago(iso):
     return f"{hours} h ago" if hours < 24 else f"{hours // 24} d ago"
 
 
-def latest_build():
-    """The newest run of the build workflow as a small dict, or None."""
+def latest_run(workflow):
+    """The newest run of a workflow (build or delete) as a small dict, or None."""
     if not github_ready():
         return None
     try:
         response = requests.get(
-            f"{GITHUB_API}/repos/{GITHUB_REPOSITORY}/actions/workflows/{GITHUB_LAB_WORKFLOW}/runs",
+            f"{GITHUB_API}/repos/{GITHUB_REPOSITORY}/actions/workflows/{workflow}/runs",
             headers=_github_headers(),
             params={"per_page": 1},
             timeout=15,
@@ -187,7 +188,7 @@ def latest_build():
         response.raise_for_status()
         runs = response.json().get("workflow_runs", [])
     except Exception:
-        app.logger.exception("Could not read the build workflow")
+        app.logger.exception("Could not read the %s workflow", workflow)
         return None
     if not runs:
         return None
@@ -205,15 +206,35 @@ def latest_build():
     }
 
 
-def start_build(client_ip):
+def latest_build():
+    return latest_run(GITHUB_LAB_WORKFLOW)
+
+
+def latest_delete():
+    return latest_run(GITHUB_DELETE_WORKFLOW)
+
+
+def run_workflow(workflow, inputs):
     response = requests.post(
-        f"{GITHUB_API}/repos/{GITHUB_REPOSITORY}/actions/workflows/{GITHUB_LAB_WORKFLOW}/dispatches",
+        f"{GITHUB_API}/repos/{GITHUB_REPOSITORY}/actions/workflows/{workflow}/dispatches",
         headers=_github_headers(),
-        json={"ref": "main", "inputs": {"client_ip": client_ip}},
+        json={"ref": "main", "inputs": inputs},
         timeout=15,
     )
     if response.status_code not in (200, 204):
         raise RuntimeError(f"GitHub returned HTTP {response.status_code}: {response.text[:300]}")
+
+
+def start_build(client_ip):
+    run_workflow(GITHUB_LAB_WORKFLOW, {"client_ip": client_ip})
+
+
+def start_delete():
+    run_workflow(GITHUB_DELETE_WORKFLOW, {"confirm": "delete"})
+
+
+def _active(run):
+    return bool(run and run["active"])
 
 
 def visitor_ipv4():
@@ -249,13 +270,23 @@ def index():
                     raise RuntimeError("The Build lab button isn't set up: run bicep/setup-testlab.ps1 with -GitHubToken.")
                 if not ip:
                     raise RuntimeError("Couldn't find your public IPv4 address. Run the build from GitHub Actions and type it there.")
-                build = latest_build()
-                if build and build["active"]:
-                    session["message"] = "A build is already running."
+                if _active(latest_build()) or _active(latest_delete()):
+                    session["message"] = "The lab is already being built or deleted."
                 else:
                     start_build(ip)
                     session["message"] = f"Build started. Remote Desktop will be allowed from {ip}."
                     session["build_requested_at"] = datetime.now(timezone.utc).isoformat()
+            elif action == "delete":
+                if not github_ready():
+                    raise RuntimeError("The Delete lab button isn't set up: run bicep/setup-testlab.ps1 with -GitHubToken.")
+                if request.form.get("confirm") != "delete":
+                    raise RuntimeError("Delete wasn't confirmed.")
+                if _active(latest_build()) or _active(latest_delete()):
+                    session["message"] = "The lab is already being built or deleted."
+                else:
+                    start_delete()
+                    session["message"] = "Delete started. The VM, its disk and network will be gone in a few minutes."
+                    session["delete_requested_at"] = datetime.now(timezone.utc).isoformat()
             else:
                 session["message"] = perform_vm_action(action)
         except Exception as exc:
@@ -291,16 +322,23 @@ def index():
             error = "Could not reach Azure. Try again in a minute."
 
     build = latest_build()
-    requested_at = _recent_request()
-    if (build and build["active"]) or requested_at:
+    delete = latest_delete()
+    build_requested = _recent_request("build_requested_at")
+    delete_requested = _recent_request("delete_requested_at")
+    if _active(delete) or delete_requested:
+        lab_state = "deleting"
+        busy_run, busy_since = delete, (delete["started_at"] if _active(delete) else "") or delete_requested
+    elif _active(build) or build_requested:
         lab_state = "building"
+        busy_run, busy_since = build, (build["started_at"] if _active(build) else "") or build_requested
     else:
         lab_state = lab
-    # When the build started (for the elapsed timer): GitHub's start time, or the
-    # button press if GitHub hasn't listed the run yet.
-    build_started_at = (build["started_at"] if build and build["active"] else "") or requested_at or ""
+        busy_run, busy_since = None, ""
     build_failed = bool(
         build and not build["active"] and build["conclusion"] not in ("", "success") and lab != "ready"
+    )
+    delete_failed = bool(
+        delete and not delete["active"] and delete["conclusion"] not in ("", "success") and lab == "ready"
     )
 
     status_lower = status.lower()
@@ -309,7 +347,8 @@ def index():
     return render_template(
         "index.html",
         vm_name=VM_NAME,
-        vm_status="Building" if lab_state == "building" and lab != "ready" else status,
+        vm_status=("Deleting" if lab_state == "deleting"
+                   else "Building" if lab_state == "building" and lab != "ready" else status),
         vm_ip=public_ip,
         vm_username=_setting("VM_ADMIN_USERNAME"),
         vm_password=_setting("VM_ADMIN_PASSWORD"),
@@ -318,36 +357,40 @@ def index():
         lab_exists=(lab == "ready"),
         build=build,
         build_failed=build_failed,
+        delete=delete,
+        delete_failed=delete_failed,
+        busy_run=busy_run,
         github_ready=github_ready(),
         my_ip=visitor_ipv4(),
         rdp_ip=rdp_ip,
         cleanup_time=CLEANUP_TIME,
-        build_started_at=build_started_at,
-        auto_refresh=(vm_busy and lab_state != "building"),
+        busy_since=busy_since,
+        auto_refresh=(vm_busy and lab_state not in ("building", "deleting")),
         message=message,
         error=error,
     )
 
 
-def _recent_request():
-    """The time 'Build lab' was pressed, if within the last 90 seconds (GitHub can take
-    a few seconds to list a new run, so the page keeps showing 'Building' meanwhile)."""
-    value = session.get("build_requested_at", "")
+def _recent_request(key):
+    """When Build or Delete was pressed, if within the last 90 seconds (GitHub can take
+    a few seconds to list a new run, so the page keeps showing it meanwhile)."""
+    value = session.get(key, "")
     try:
         when = datetime.fromisoformat(value)
     except (TypeError, ValueError):
         return ""
     if (datetime.now(timezone.utc) - when).total_seconds() > 90:
-        session.pop("build_requested_at", None)
+        session.pop(key, None)
         return ""
     return value
 
 
 @app.route("/api/lab-state")
 def api_lab_state():
-    """Polled by the Building card: is a build still running? (No reload while it is.)"""
-    build = latest_build()
-    return jsonify({"building": bool((build and build["active"]) or _recent_request())})
+    """Polled by the Building/Deleting card: still busy? (The page reloads only when not.)"""
+    busy = (_active(latest_build()) or _active(latest_delete())
+            or _recent_request("build_requested_at") or _recent_request("delete_requested_at"))
+    return jsonify({"busy": bool(busy)})
 
 
 @app.route("/api/health")

@@ -11,7 +11,7 @@
 {% set status_lower = (vm_status or "")|lower %}
 {% if "running" in status_lower %}
     {% set status_class = "is-running" %}
-{% elif "building" in status_lower or "starting" in status_lower or "stopping" in status_lower or "deallocating" in status_lower %}
+{% elif "building" in status_lower or "deleting" in status_lower or "starting" in status_lower or "stopping" in status_lower or "deallocating" in status_lower %}
     {% set status_class = "is-busy" %}
 {% else %}
     {% set status_class = "" %}
@@ -83,14 +83,26 @@
         </div>
         {% endif %}
 
-        {% if lab_state == "building" %}
+        {% if delete_failed %}
+        <div class="notice is-error full" role="alert">
+            <span class="notice-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+            </span>
+            <div class="notice-body">
+                <span class="notice-title">The last delete failed ({{ delete.finished_ago }})</span>
+                <span class="notice-text">The lab is still there. See why on <a href="{{ delete.url }}" target="_blank" rel="noopener">GitHub</a>; the 19:00 cleanup will remove it anyway.</span>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if lab_state in ("building", "deleting") %}
         <section class="card lab-card full" aria-labelledby="lab-title">
             <div class="card-head">
-                <span class="card-title" id="lab-title">Building the lab</span>
+                <span class="card-title" id="lab-title">{% if lab_state == "deleting" %}Deleting the lab{% else %}Building the lab{% endif %}</span>
                 <span class="tag">Lab</span>
             </div>
             <div class="build-row">
-                <svg class="build-scene" viewBox="0 0 220 150" width="220" height="150" aria-hidden="true">
+                <svg class="build-scene{% if lab_state == 'deleting' %} is-deleting{% endif %}" viewBox="0 0 220 150" width="220" height="150" aria-hidden="true">
                     <line class="ground" x1="12" y1="132" x2="208" y2="132"/>
                     <g class="blocks">
                         <rect class="block b1" x="146" y="112" width="44" height="18" rx="4"/>
@@ -116,15 +128,15 @@
                     </g>
                 </svg>
                 <div class="lab-body">
-                    <div class="lab-big">Building<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></div>
+                    <div class="lab-big">{% if lab_state == "deleting" %}Deleting{% else %}Building{% endif %}<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></div>
                     <div class="elapsed">
-                        <span class="elapsed-time" id="elapsed" data-start="{{ build_started_at }}">0:00</span>
-                        <span class="elapsed-label">elapsed · usually 5–10 min</span>
+                        <span class="elapsed-time" id="elapsed" data-start="{{ busy_since }}">0:00</span>
+                        <span class="elapsed-label">elapsed · usually {% if lab_state == "deleting" %}3–5{% else %}5–10{% endif %} min</span>
                     </div>
                     <div class="progress" aria-hidden="true"><span></span></div>
                     <div class="muted">
-                        Keep this page open: it updates by itself when the lab is ready.
-                        {% if build and build.url %}<a href="{{ build.url }}" target="_blank" rel="noopener">Watch on GitHub</a>{% endif %}
+                        Keep this page open: it updates by itself when it's done.
+                        {% if busy_run and busy_run.url %}<a href="{{ busy_run.url }}" target="_blank" rel="noopener">Watch on GitHub</a>{% endif %}
                     </div>
                     <div class="muted slow-note" id="slow-note" hidden>Taking longer than usual. Check the run on GitHub in case it's stuck.</div>
                 </div>
@@ -219,11 +231,25 @@
                 <span class="card-title" id="power-title">Power</span>
                 <span class="tag">Deallocate on stop</span>
             </div>
+            {% if lab_state == "deleting" %}
+            <span class="muted">Start and Stop are off while the lab is being deleted.</span>
+            {% else %}
             <form method="POST" class="segmented" data-busy-form>
                 <button type="submit" name="action" value="start" class="btn-start">Start</button>
                 <button type="submit" name="action" value="stop" class="btn-stop">Stop / Deallocate</button>
             </form>
+            {% endif %}
             <span class="muted">Shuts down at 18:30 and is deleted at {{ cleanup_time }} every night.</span>
+            {% if github_ready and lab_state not in ("building", "deleting") %}
+            <details class="danger">
+                <summary>Delete lab now</summary>
+                <p class="muted">Removes the VM, its disk and network right away (no charges until you build it again). The password stays the same.</p>
+                <form method="POST" data-busy-form>
+                    <input type="hidden" name="confirm" value="delete">
+                    <button type="submit" name="action" value="delete" class="btn btn-danger">Yes, delete the lab</button>
+                </form>
+            </details>
+            {% endif %}
         </section>
 
         {% endif %}
@@ -302,7 +328,7 @@
             setInterval(function () {
                 fetch("{{ url_for('api_lab_state') }}", { credentials: "same-origin" })
                     .then(function (r) { return r.ok ? r.json() : null; })
-                    .then(function (d) { if (d && !d.building) { location.reload(); } })
+                    .then(function (d) { if (d && !d.busy) { location.reload(); } })
                     .catch(function () {});
             }, 15000);
         }

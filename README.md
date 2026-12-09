@@ -6,7 +6,8 @@ A Windows test VM on Azure, with a web page (`labapp-<suffix>`) to build, start,
 * **No secrets to type:** one random VM password, kept in Key Vault, shown on the page and reused by every rebuild.
 * **The lab is deleted every night at 19:00 JST** (Lab Cleanup deletes every resource group with "lab" in its name). The web page lives in `vmpanel-<suffix>`, so it stays: press **Build lab** and it's back in 5–10 minutes, with Remote Desktop allowed from your current IP.
 * **IP changed?** Press **Allow my IP**.
-* **Two GitHub workflows:** *deploy app* updates the web page's code (on every push to `app/`); *build lab* creates the VM (from **Build lab** on the page). A push never builds a VM.
+* **Done early?** **Delete lab now** (under Power) removes it right away instead of at 19:00.
+* **Three GitHub workflows:** *deploy app* updates the web page's code (on every push to `app/`); *build lab* creates the VM and *delete lab* removes it (both from buttons on the page). A push never builds or deletes a VM.
 
 - **Setup:** [bicep/ACCOUNTS-SETUP.md](bicep/ACCOUNTS-SETUP.md). The web app fails to start until the GitHub setup is done and the code is deployed.
 - **How the Azure side fits together:** [bicep/README.md](bicep/README.md)
