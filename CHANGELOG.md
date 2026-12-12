@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what changed and why, in a few lines.
 
+## 2026-12-12 · Handover
+- New `HANDOVER.md` (state, rules, gotchas, open items) and `PROMPTS.md` (every prompt, one line: asked → done), plus a short `CLAUDE.md` pointing Claude Code at them.
+- Docs only; nothing deploys.
+
 ## 2026-12-10 · Delete lab now
 - **Delete lab now** under Power (with a confirmation) removes the lab right away instead of waiting for 19:00.
 - New workflow `testlab-delete.yml`; it only deletes `testlab-<suffix>` and never runs at the same time as a build.

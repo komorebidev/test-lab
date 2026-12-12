@@ -13,6 +13,7 @@ A Windows test VM on Azure, with a web page (`labapp-<suffix>`) to build, start,
 - **How the Azure side fits together:** [bicep/README.md](bicep/README.md)
 - **What changed:** [CHANGELOG.md](CHANGELOG.md)
 - **Lessons and gotchas:** [LEARNINGS.md](LEARNINGS.md)
+- **Handing over to a new session:** [HANDOVER.md](HANDOVER.md) and [PROMPTS.md](PROMPTS.md)
 
 ## Client PC
 
